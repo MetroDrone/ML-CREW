@@ -1,0 +1,7 @@
+# datasets #
+############
+*.csv
+
+.venv/
+ml/*.parquet
+ml/*.joblib
