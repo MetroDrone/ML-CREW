@@ -1,6 +1,7 @@
 """Tools the agents call. All heavy data work lives here, never in a prompt."""
 import json
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -125,3 +126,54 @@ def correlate_events(window_minutes: int, top_n: int) -> str:
             "subtypes": r["subtypes"]} for _, r in top.iterrows()]
     return json.dumps({"window_minutes": window_minutes,
                        "groups_total": len(agg), "top_groups": out}, indent=1)
+
+
+@tool("detect_threats")
+def detect_threats(top_n: int) -> str:
+    """Classify every cleaned flow with the trained RandomForest model and return the
+    strongest detected threats, grouped by attacker, victim and attack family, with the
+    model's confidence and how well it agrees with the dataset's own labels."""
+    import joblib
+
+    bundle = joblib.load(ROOT / "ml/model.joblib")
+    model, feats = bundle["model"], bundle["features"]
+    df = pd.read_parquet(CLEAN)
+
+    X = (df.reindex(columns=feats).apply(pd.to_numeric, errors="coerce")
+           .replace([np.inf, -np.inf], np.nan).fillna(0))
+    proba = model.predict_proba(X)
+    df = df.assign(predicted=model.classes_[proba.argmax(1)], confidence=proba.max(1))
+
+    # string timestamps sort lexicographically, which breaks AM/PM and date order
+    df = df.assign(ts=pd.to_datetime(df["Timestamp"], format="%d/%m/%Y %I:%M:%S %p",
+                                     errors="coerce", dayfirst=True))
+    truth = df["Traffic Type"].where(df[LABEL] != "Benign", "Benign")
+    threats = df[df["predicted"] != "Benign"]
+    g = threats.groupby(["Src IP", "Dst IP", "predicted"], observed=True)
+    agg = g.agg(flows=("confidence", "size"), mean_confidence=("confidence", "mean"),
+                distinct_dst_ports=("Dst Port", "nunique"),
+                first_seen=("ts", "min"), last_seen=("ts", "max"),
+                subtypes=(CLASS, lambda s: sorted(set(s))[:4])).reset_index()
+
+    out = [{"attacker": r["Src IP"], "victim": r["Dst IP"], "attack_family": r["predicted"],
+            "flows": int(r["flows"]), "mean_confidence": round(float(r["mean_confidence"]), 3),
+            "distinct_dst_ports": int(r["distinct_dst_ports"]),
+            "first_seen": str(r["first_seen"]), "last_seen": str(r["last_seen"]),
+            "labelled_subtypes": r["subtypes"]}
+           for _, r in agg.nlargest(top_n, "flows").iterrows()]
+    return json.dumps({
+        "flows_scored": len(df),
+        "flagged_as_attack": int((df["predicted"] != "Benign").sum()),
+        "agreement_with_dataset_labels": round(float((df["predicted"] == truth).mean()), 4),
+        "top_threats": out}, indent=1)
+
+
+@tool("write_incident_report")
+def write_incident_report(markdown: str) -> str:
+    """Save the finished incident report. Pass the complete report as markdown text."""
+    md = markdown.strip()
+    if md.startswith("```"):                       # models like to fence their output
+        md = re.sub(r"^```[a-z]*\n|\n```$", "", md).strip()
+    path = ROOT / "crew/incident_report.md"
+    path.write_text(md)
+    return json.dumps({"written_to": str(path), "characters": len(md)})

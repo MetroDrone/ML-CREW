@@ -3,7 +3,8 @@
 Multi-agent system for cyber analysis — university project, two parts:
 
 1. **Classic ML** — flow-based attack classifier (≥70% accuracy required).
-2. **Agentic** — a CrewAI crew that does the same job and explains itself.
+2. **Agentic** — a five-agent CrewAI crew that does the same job, reusing the trained
+   model as a tool, and ends with a written incident report.
 
 ## Data
 
@@ -111,16 +112,25 @@ ml/dev_raw.csv ──> [Data Cleaner] ──profile_data()──> stats JSON ─
                                    v
                           crew/clean.parquet
                                    │
-                   [Correlator] ──correlate_events(window, top_n)──> top groups JSON
+                   [Correlator] ──correlate_events(window, top_n)──> attack chains
+                                   │
+                   [Detector]   ──detect_threats(top_n)──> ml/model.joblib scores
+                                   │                       every flow
+                   [Explainer]  ──(no tools, reasons over the detections)
+                                   │
+                   [Corresponder] ──write_incident_report(markdown)
                                    │
                                    v
-                      attack chains, in plain language
+                       crew/incident_report.md
 ```
 
 | Agent | Tools | Decides |
 |---|---|---|
 | Data Cleaner | `profile_data`, `clean_data` | cap per class, which columns to drop |
 | Correlator | `correlate_events` | time window size, reads the attack chains |
+| Detector | `detect_threats` | how many threats to pull, flags low-confidence hits |
+| Explainer | — | what the detections mean in plain language |
+| Corresponder | `write_incident_report` | structure and content of the final report |
 
 ### The execution loop
 
@@ -162,10 +172,31 @@ Port breadth is weighted 10× because a scan touching 6,754 ports is a different
 a flood hammering one port 1,019 times — and the two separate cleanly on those axes. Only
 the top N groups are serialised, so the agent reads ~15 rows instead of 98,000.
 
+**`detect_threats(top_n)`** — this is where part 1 is reused. Loads `ml/model.joblib`,
+reindexes the cleaned flows onto the stored feature list (so column order and any missing
+column are handled), runs `predict_proba`, and keeps the arg-max class and its probability
+as the confidence. Non-benign flows are grouped by `(Src IP, Dst IP, predicted family)`
+and summarised with flow count, mean confidence, port spread, first/last seen and the
+dataset's own subtype labels. It also returns `agreement_with_dataset_labels` — the share
+of flows where the model's prediction matches the ground truth — which was **0.9964** on
+the last run, so the Detector is genuinely the part-1 classifier doing the work.
+
+**`write_incident_report(markdown)`** — saves the Corresponder's markdown to
+`crew/incident_report.md`, stripping the ``` fences models like to wrap output in.
+
 `clean_data` validates its arguments because the LLM is untrusted input: out-of-range caps
 and non-existent column names come back as errors listing valid options. qwen2.5:7b hits
 this guardrail (tries `cap_per_class=1000`), reads the error and self-corrects.
 qwen2.5:3b is too weak — it invents column names and never recovers.
+
+Two settings matter for a local model and both caused real failures:
+
+- **Context window.** Ollama defaults to a small context; the Corresponder receives two
+  prior task outputs and overflows it, which surfaces as `EmptyLLMResponseError`. Create a
+  variant with a bigger window and use that:
+  `printf 'FROM qwen2.5:7b\nPARAMETER num_ctx 16384\n' > Modelfile && ollama create qwen2.5:7b-16k -f Modelfile`
+- **Request timeout.** LiteLLM defaults to 600s. A long report on CPU exceeds that, the
+  call fails, the agent retries, and it loops forever. `crew.py` sets `timeout=3600`.
 
 Identifier columns stay in `crew/clean.parquet` even if the agent asks to drop them; the
 Correlator needs IPs and timestamps. Training excludes them separately.
@@ -177,5 +208,7 @@ Correlator needs IPs and timestamps. Training excludes them separately.
 - Some `Timestamp` values are 1970 dates — the capture device's clock was unset. Time
   windows are consistent within a session, not across them.
 - Tools are verified on the 552k-row slice, not end-to-end on the full capture.
-- Agents 3–5 (Detector, Explainer, Corresponder) are not built. The Detector is meant to
-  reuse `ml/model.joblib` as a tool.
+- A full five-agent run takes roughly an hour on CPU; the report generation dominates.
+- The Corresponder sometimes mislabels a card (e.g. a "Mirai" family whose subtypes are all
+  Bruteforce). The tool output is correct — the 7B model's prose is the weak link, which is
+  the expected ceiling for a local model.

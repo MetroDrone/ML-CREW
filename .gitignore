@@ -5,3 +5,5 @@
 .venv/
 ml/*.parquet
 ml/*.joblib
+crew/clean.parquet
+ml/dev_raw.csv
