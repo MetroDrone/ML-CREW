@@ -1,0 +1,44 @@
+accuracy: 0.9982
+balanced accuracy: 0.9946
+binary benign/dangerous accuracy: 0.9999
+
+                       precision    recall  f1-score   support
+
+               Benign     0.9768    0.9793    0.9781       387
+           Bruteforce     0.9987    0.9988    0.9988     10335
+                  DoS     0.9995    0.9982    0.9989    118199
+Information Gathering     1.0000    0.9994    0.9997     12003
+                Mirai     0.9900    0.9972    0.9936     21763
+
+             accuracy                         0.9982    162687
+            macro avg     0.9930    0.9946    0.9938    162687
+         weighted avg     0.9982    0.9982    0.9982    162687
+
+confusion matrix [rows=true, order=['Benign', 'Bruteforce', 'DoS', 'Information Gathering', 'Mirai']]:
+[[   379      3      1      0      4]
+ [     3  10323      4      0      5]
+ [     2      3 117987      0    207]
+ [     3      1      0  11996      3]
+ [     1      6     53      0  21703]]
+
+top 20 features:
+Dst Port                      0.121484
+FWD Init Win Bytes            0.065669
+Flow IAT Min                  0.050718
+Packet Length Max             0.045812
+Total Length of Fwd Packet    0.034542
+Fwd Packet Length Mean        0.031273
+Total Length of Bwd Packet    0.031193
+Fwd Packet Length Max         0.029247
+Fwd Seg Size Min              0.027978
+Fwd Segment Size Avg          0.027925
+Bwd Segment Size Avg          0.027045
+Packet Length Mean            0.027020
+Fwd Header Length             0.024987
+Bwd Packet Length Max         0.023363
+Average Packet Size           0.021743
+Flow Bytes/s                  0.019472
+Fwd Packet Length Min         0.018589
+Bwd Header Length             0.018304
+Bwd Packet Length Mean        0.017943
+Flow Duration                 0.017291

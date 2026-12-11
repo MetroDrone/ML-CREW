@@ -6,7 +6,18 @@ clone → environment → part 1 (ML) → part 2 (five-agent crew). It complemen
 **what actually happened when it ran**, including where the agents fell short.
 
 All numbers below are copied from the run's console output and tool results, not
-estimated.
+estimated. The raw outputs are kept next to this file in `gpu_local/`:
+
+| File | Contents |
+|---|---|
+| `01_sample.log` | Full output of `ml/01_sample.py`: class counts over all 8.66M rows and the sample histogram |
+| `02_train.log` | Full output of `ml/02_train.py`: label crosstab, dedupe count, metrics, confusion matrix, top features |
+| `ml_report.txt` | The `ml/report.txt` this machine produced, byte-identical to the committed one |
+| `crew_run.log` | Complete console log of the five-agent crew run, with colour codes stripped |
+| `incident_report.md` | The incident report written by the Corresponder in this run (§5) |
+
+Large regenerable artefacts (`ml/model.joblib`, `ml/sample.parquet`, `crew/clean.parquet`)
+are not copied here. Re-running the two `ml/` scripts reproduces them exactly.
 
 ---
 
@@ -22,7 +33,8 @@ estimated.
 | Incident report produced | Yes, 4 incident cards | Not saved to file this run (see §5) |
 
 The pipeline is fully reproducible: same seed, same sample (552,799 rows), same model,
-same score.
+same score. Part 1 was run twice on this machine and produced the identical report both
+times.
 
 ---
 
@@ -63,6 +75,10 @@ Per-class results on the 30% test split (162,687 rows):
 | DoS | 0.9995 | 0.9982 | 118,199 |
 | Information Gathering | 1.0000 | 0.9994 | 12,003 |
 | Mirai | 0.9900 | 0.9972 | 21,763 |
+
+After de-duplication, **542,287 rows and 73 features** remained (`02_train.log`).
+Note that README and DECISIONS §4 say 74 features; the run prints 73. The report is
+byte-identical to the committed one, so the docs are off by one, not the code.
 
 The biggest single confusion: 207 DoS flows predicted as Mirai, which makes sense
 because Mirai's payload *is* a DoS flood. Top feature: `Dst Port` (0.121), as
@@ -143,7 +159,7 @@ for a non-specialist defender, and these were carried into the final report.
 
 Produced the incident report below as its final answer, **but did not call
 `write_incident_report`**, so `crew/incident_report.md` was not updated. The text was
-recovered from the run log.
+recovered from the run log and saved as `gpu_local/incident_report.md`.
 
 ---
 

@@ -1,0 +1,73 @@
+total rows: 8,656,767
+Traffic Subtype
+DoS RST                  1072504
+Information Gathering    1038363
+DoS ACK                   936307
+DoS PSH                   909507
+DoS URG                   906190
+DoS CWR                   872523
+DoS ECN                   871150
+DoS SYN                   856764
+DoS FIN                   725600
+DoS UDP                   257994
+DoS HTTP                   82351
+Mirai DDoS DNS             55196
+Bruteforce DNS             22179
+Mirai DDoS SYN             14210
+Mirai DDoS HTTP             8923
+Mirai Scan Bruteforce       8731
+Bruteforce Telnet           4913
+Bruteforce SSH              3967
+Mirai DDoS ACK              3779
+Bruteforce FTP              3485
+Bruteforce HTTP              628
+Video HTTP                   376
+Video RTP                    349
+Text                         209
+Audio                        190
+Video UDP                    145
+Mirai DDoS UDP                71
+Mirai DDoS GREIP              49
+Mirai DDoS GREETH             43
+Background                    32
+DoS MAC                       30
+DoS ICMP                       9
+
+sample: 552,799 rows -> ml/sample.parquet
+Traffic Subtype
+DoS CWR                  40246
+DoS PSH                  40215
+DoS URG                  40198
+DoS HTTP                 40170
+DoS UDP                  40163
+DoS ECN                  40060
+Mirai DDoS DNS           40038
+Information Gathering    40010
+DoS FIN                  39941
+DoS SYN                  39897
+DoS ACK                  39879
+DoS RST                  39664
+Bruteforce DNS           22179
+Mirai DDoS SYN           14210
+Mirai DDoS HTTP           8923
+Mirai Scan Bruteforce     8731
+Bruteforce Telnet         4913
+Bruteforce SSH            3967
+Mirai DDoS ACK            3779
+Bruteforce FTP            3485
+Bruteforce HTTP            628
+Video HTTP                 376
+Video RTP                  349
+Text                       209
+Audio                      190
+Video UDP                  145
+Mirai DDoS UDP              71
+Mirai DDoS GREIP            49
+Mirai DDoS GREETH           43
+Background                  32
+DoS MAC                     30
+DoS ICMP                     9
+
+real	0m17,973s
+user	0m15,003s
+sys	0m3,896s
